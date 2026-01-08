@@ -11824,10 +11824,15 @@ rd_frame(void)
       }
       type_views[] =
       {
-        { 1, 0, str8_lit_comp("std::vector<?>"),             str8_lit_comp("slice(_Mypair._Myval2)") },
+        { 1, 0, str8_lit_comp("std::vector<?>"),             str8_lit_comp("slice(_Mypair._Myval2._Myfirst, _Mypair._Myval2._Mylast - _Mypair._Myval2._Myfirst)") },
         { 1, 0, str8_lit_comp("std::unique_ptr<?>"),         str8_lit_comp("_Mypair._Myval2") },
-        { 1, 0, str8_lit_comp("std::basic_string<?>"),       str8_lit_comp("_Mypair._Myval2._Myres <= 15 ? _Mypair._Myval2._Bx._Buf : array(_Mypair._Myval2._Bx._Ptr, _Mypair._Myval2._Mysize)") },
+        { 1, 0, str8_lit_comp("std::shared_ptr<?>"),         str8_lit_comp("*_Ptr") },
+        { 1, 0, str8_lit_comp("std::basic_string<?>"),       str8_lit_comp("_Mypair._Myval2._Myres <= 15 ? array(_Mypair._Myval2._Bx._Buf, _Mypair._Myval2._Mysize) : array(_Mypair._Myval2._Bx._Ptr, _Mypair._Myval2._Mysize)") },
         { 1, 0, str8_lit_comp("std::basic_string_view<?>"),  str8_lit_comp("array(_Mydata, _Mysize)") },
+        { 1, 0, str8_lit_comp("std::unordered_map<?>"),      str8_lit_comp("list(_List._Mypair._Myval2._Myhead->_Next, _Next)") },
+        { 1, 0, str8_lit_comp("std::unordered_set<?>"),      str8_lit_comp("list(_List._Mypair._Myval2._Myhead->_Next, _Next)") },
+        { 1, 0, str8_lit_comp("std::unordered_multimap<?>"), str8_lit_comp("list(_List._Mypair._Myval2._Myhead->_Next, _Next)") },
+        { 1, 0, str8_lit_comp("std::unordered_multiset<?>"), str8_lit_comp("list(_List._Mypair._Myval2._Myhead->_Next, _Next)") },
         { 0, 1, str8_lit_comp("FString"),                    str8_lit_comp("(TCHAR *)Data.AllocatorInstance.Data, Data.ArrayNum") },
         { 0, 1, str8_lit_comp("FAnsiString"),                str8_lit_comp("(ANSICHAR *)Data.AllocatorInstance.Data, Data.ArrayNum") },
         { 0, 1, str8_lit_comp("FUtf8String"),                str8_lit_comp("(UTF8CHAR *)Data.AllocatorInstance.Data, Data.ArrayNum") },

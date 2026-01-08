@@ -3,7 +3,16 @@
     "allow": [
       "Bash(wc:*)",
       "Bash(gh issue view:*)",
-      "Bash(gh issue comment:*)"
+      "Bash(gh issue comment:*)",
+      "Bash(build:*)",
+      "Bash(cmd /c \"build raddbg\")",
+      "Bash(cmd /c \"build.bat raddbg 2>&1\")",
+      "Bash(cmd /c \"c:\\\\source_control\\\\raddebugger_agents\\\\issue_2\\\\build.bat raddbg 2>&1\")",
+      "Bash(powershell -Command \"& { cd ''c:\\\\source_control\\\\raddebugger_agents\\\\issue_2''; $vsPath = & ''C:\\\\Program Files \\(x86\\)\\\\Microsoft Visual Studio\\\\Installer\\\\vswhere.exe'' -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath; Write-Host \"\"VS Path: $vsPath\"\"; if \\($vsPath\\) { cmd /c ''\"\"'' + $vsPath + ''\\\\VC\\\\Auxiliary\\\\Build\\\\vcvars64.bat\"\" && build.bat raddbg 2>&1'' } }\")",
+      "Bash(where:*)",
+      "Bash(cmd //c build.bat raddbg)",
+      "Bash(cmd //c \"cd /D c:\\\\source_control\\\\raddebugger_agents\\\\issue_2 && build.bat raddbg\")",
+      "Bash(cmd //c \"c:\\\\source_control\\\\raddebugger_agents\\\\issue_2\\\\build.bat raddbg\")"
     ]
   }
 }
