@@ -1,7 +1,9 @@
 {
   "permissions": {
     "allow": [
-      "Bash(wc:*)"
+      "Bash(wc:*)",
+      "Bash(gh issue view:*)",
+      "Bash(gh issue comment:*)"
     ]
   }
 }
