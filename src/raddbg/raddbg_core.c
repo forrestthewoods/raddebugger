@@ -11824,7 +11824,7 @@ rd_frame(void)
       }
       type_views[] =
       {
-        { 1, 0, str8_lit_comp("std::vector<?>"),             str8_lit_comp("slice(_Mypair._Myval2._Myfirst, _Mypair._Myval2._Mylast - _Mypair._Myval2._Myfirst)") },
+        { 1, 0, str8_lit_comp("std::vector<?>"),             str8_lit_comp("array(_Mypair._Myval2._Myfirst, _Mypair._Myval2._Mylast - _Mypair._Myval2._Myfirst)") },
         { 1, 0, str8_lit_comp("std::unique_ptr<?>"),         str8_lit_comp("_Mypair._Myval2") },
         { 1, 0, str8_lit_comp("std::shared_ptr<?>"),         str8_lit_comp("*_Ptr") },
         { 1, 0, str8_lit_comp("std::basic_string<?>"),       str8_lit_comp("_Mypair._Myval2._Myres <= 15 ? array(_Mypair._Myval2._Bx._Buf, _Mypair._Myval2._Mysize) : array(_Mypair._Myval2._Bx._Ptr, _Mypair._Myval2._Mysize)") },
