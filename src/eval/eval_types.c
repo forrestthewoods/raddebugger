@@ -2736,6 +2736,7 @@ struct E_ListIRExt
 {
   U64 *offs;
   U64 offs_count;
+  String8 value_member_name;
 };
 
 E_TYPE_IREXT_FUNCTION_DEF(list)
@@ -2793,6 +2794,13 @@ E_TYPE_IREXT_FUNCTION_DEF(list)
     }
   }
   
+  //- rjf: get optional value member name (second argument)
+  String8 value_member_name = {0};
+  if(type->args != 0 && type->count > 1 && type->args[1]->kind == E_ExprKind_LeafIdentifier)
+  {
+    value_member_name = type->args[1]->string;
+  }
+
   //- rjf: generate expansion info
   E_TypeExpandInfo info = {0, 0};
   if(next_link_member.kind != E_MemberKind_DataField)
@@ -2803,12 +2811,12 @@ E_TYPE_IREXT_FUNCTION_DEF(list)
   {
     Temp scratch = scratch_begin(&arena, 1);
     Access *access = access_open();
-    
+
     // rjf: evaluate first offset
     E_OpList oplist = e_oplist_from_irtree(scratch.arena, irtree->root);
     String8 bytecode = e_bytecode_from_oplist(scratch.arena, &oplist);
     E_Interpretation base_off_interpret = e_interpret(bytecode);
-    
+
     // rjf: get artifact
 #pragma pack(push, 1)
     struct
@@ -2833,11 +2841,12 @@ E_TYPE_IREXT_FUNCTION_DEF(list)
     AC_Artifact gather_artifact = ac_artifact_from_key(access, str8_struct(&key_data), e_list_gather_artifact_create, e_list_gather_artifact_destroy, 0, .gen = e_space_gen(base_off_interpret.space));
     U64 *offs = (U64 *)gather_artifact.u64[1];
     U64 offs_count = gather_artifact.u64[2];
-    
+
     // rjf: fill info from artifact
     E_ListIRExt *ext = push_array(arena, E_ListIRExt, 1);
     ext->offs = offs;
     ext->offs_count = offs_count;
+    ext->value_member_name = push_str8_copy(arena, value_member_name);
     result.user_data = ext;
     
     access_close(access);
@@ -2894,10 +2903,18 @@ E_TYPE_ACCESS_FUNCTION_DEF(list)
 
 E_TYPE_EXPAND_RANGE_FUNCTION_DEF(list)
 {
+  E_ListIRExt *ext = (E_ListIRExt *)eval.irtree.user_data;
   U64 read_range_count = dim_1u64(idx_range);
   for(U64 idx = 0; idx < read_range_count; idx += 1)
   {
-    evals_out[idx] = e_eval_wrapf(eval, "$[%I64u]", idx_range.min + idx);
+    if(ext != 0 && ext->value_member_name.size > 0)
+    {
+      evals_out[idx] = e_eval_wrapf(eval, "$[%I64u].%S", idx_range.min + idx, ext->value_member_name);
+    }
+    else
+    {
+      evals_out[idx] = e_eval_wrapf(eval, "$[%I64u]", idx_range.min + idx);
+    }
   }
 }
 

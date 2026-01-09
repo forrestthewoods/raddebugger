@@ -12,7 +12,8 @@
       "Bash(where:*)",
       "Bash(cmd //c build.bat raddbg)",
       "Bash(cmd //c \"cd /D c:\\\\source_control\\\\raddebugger_agents\\\\issue_2 && build.bat raddbg\")",
-      "Bash(cmd //c \"c:\\\\source_control\\\\raddebugger_agents\\\\issue_2\\\\build.bat raddbg\")"
+      "Bash(cmd //c \"c:\\\\source_control\\\\raddebugger_agents\\\\issue_2\\\\build.bat raddbg\")",
+      "Bash(xargs cat:*)"
     ]
   }
 }
