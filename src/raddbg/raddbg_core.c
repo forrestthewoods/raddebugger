@@ -11828,6 +11828,7 @@ rd_frame(void)
         { 1, 0, str8_lit_comp("std::unique_ptr<?>"),         str8_lit_comp("_Mypair._Myval2") },
         { 1, 0, str8_lit_comp("std::shared_ptr<?>"),         str8_lit_comp("*_Ptr") },
         { 1, 0, str8_lit_comp("std::basic_string<?>"),       str8_lit_comp("_Mypair._Myval2._Myres <= 15 ? array(_Mypair._Myval2._Bx._Buf, _Mypair._Myval2._Mysize) : array(_Mypair._Myval2._Bx._Ptr, _Mypair._Myval2._Mysize)") },
+        { 1, 0, str8_lit_comp("std::basic_string<?> const"), str8_lit_comp("_Mypair._Myval2._Myres <= 15 ? array(_Mypair._Myval2._Bx._Buf, _Mypair._Myval2._Mysize) : array(_Mypair._Myval2._Bx._Ptr, _Mypair._Myval2._Mysize)") },
         { 1, 0, str8_lit_comp("std::basic_string_view<?>"),  str8_lit_comp("array(_Mydata, _Mysize)") },
         { 1, 0, str8_lit_comp("std::unordered_map<?>"),      str8_lit_comp("list(_List._Mypair._Myval2._Myhead->_Next, _Next, _Myval, _List._Mypair._Myval2._Myhead)") },
         { 1, 0, str8_lit_comp("std::unordered_set<?>"),      str8_lit_comp("list(_List._Mypair._Myval2._Myhead->_Next, _Next, _Myval, _List._Mypair._Myval2._Myhead)") },

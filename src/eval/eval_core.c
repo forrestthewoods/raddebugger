@@ -1121,7 +1121,15 @@ e_push_auto_hook_matches_from_type_key(Arena *arena, E_TypeKey type_key)
     Temp scratch = scratch_begin(&arena, 1);
     E_AutoHookMap *map = e_ir_ctx->auto_hook_map;
     String8 type_string = str8_skip_chop_whitespace(e_type_string_from_key(scratch.arena, type_key));
-    
+
+    // DEBUG: Log type strings being checked for auto-hooks
+    {
+      Temp dbg_scratch = scratch_begin(&arena, 1);
+      String8 dbg_msg = push_str8f(dbg_scratch.arena, "auto_hook_check: \"%S\"\n", type_string);
+      OutputDebugStringA((char*)dbg_msg.str);
+      scratch_end(dbg_scratch);
+    }
+
     ////////////////////////////
     //- rjf: gather exact-type-key-matches from the map
     //

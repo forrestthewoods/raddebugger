@@ -18,7 +18,8 @@
       "Bash(c:source_controlraddebugger_agentsissue_2build.bat raddbg)",
       "Bash(/mnt/c/source_control/raddebugger_agents/issue_2/build.bat raddbg)",
       "Bash(powershell.exe -Command \"cd ''c:\\\\source_control\\\\raddebugger_agents\\\\issue_2''; .\\\\build.bat raddbg\")",
-      "Bash(grep:*)"
+      "Bash(grep:*)",
+      "Bash(build.bat)"
     ]
   }
 }
