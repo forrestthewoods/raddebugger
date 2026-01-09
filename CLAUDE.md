@@ -28,6 +28,11 @@ Build options can be combined: `build raddbg clang release asan`
 
 For Linux (WSL): `./build.sh [target] [clang|gcc] [debug|release]`
 
+**Claude Code build command** (use PowerShell since Bash tool runs in WSL):
+```bash
+powershell.exe -Command "cd 'c:\source_control\raddebugger_agents\issue_2'; .\build.bat raddbg"
+```
+
 ## Running Tests
 
 ```batch

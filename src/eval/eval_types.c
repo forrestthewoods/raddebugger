@@ -2737,6 +2737,8 @@ struct E_ListIRExt
   U64 *offs;
   U64 offs_count;
   String8 value_member_name;
+  B32 has_max_count;
+  E_Expr *max_count_expr;
 };
 
 E_TYPE_IREXT_FUNCTION_DEF(list)
@@ -2801,6 +2803,15 @@ E_TYPE_IREXT_FUNCTION_DEF(list)
     value_member_name = type->args[1]->string;
   }
 
+  //- rjf: get optional max count (third argument)
+  B32 has_max_count = 0;
+  E_Expr *max_count_expr = 0;
+  if(type->args != 0 && type->count > 2)
+  {
+    has_max_count = 1;
+    max_count_expr = type->args[2];
+  }
+
   //- rjf: generate expansion info
   E_TypeExpandInfo info = {0, 0};
   if(next_link_member.kind != E_MemberKind_DataField)
@@ -2847,6 +2858,8 @@ E_TYPE_IREXT_FUNCTION_DEF(list)
     ext->offs = offs;
     ext->offs_count = offs_count;
     ext->value_member_name = push_str8_copy(arena, value_member_name);
+    ext->has_max_count = has_max_count;
+    ext->max_count_expr = max_count_expr;
     result.user_data = ext;
     
     access_close(access);
@@ -2863,6 +2876,16 @@ E_TYPE_EXPAND_INFO_FUNCTION_DEF(list)
   if(ext != 0)
   {
     count = ext->offs_count;
+    if(ext->has_max_count && ext->max_count_expr != 0)
+    {
+      U64 max_count = e_value_from_expr(ext->max_count_expr).u64;
+      // NOTE(rjf): Only apply limit if we got a valid non-zero count.
+      // A zero result likely means the expression didn't resolve correctly.
+      if(max_count > 0 && max_count < count)
+      {
+        count = max_count;
+      }
+    }
   }
   E_TypeExpandInfo info = {0, count};
   return info;
