@@ -2585,7 +2585,7 @@ internal AC_Artifact
 e_list_gather_artifact_create(String8 key, B32 *cancel_signal, B32 *retry_out, U64 *gen_out)
 {
   Temp scratch = scratch_begin(0, 0);
-  
+
   //- rjf: unpack key
   // TODO(rjf): this needs to take any `E_Space`, once eval has been upgraded.
   CTRL_Handle process = {0};
@@ -2593,6 +2593,7 @@ e_list_gather_artifact_create(String8 key, B32 *cancel_signal, B32 *retry_out, U
   U64 member_element_off = 0;
   U64 member_size = 0;
   E_SpaceRWFunction *space_read = 0;
+  U64 exclude_off = 0;
   {
     U64 key_read_off = 0;
     key_read_off += str8_deserial_read_struct(key, key_read_off, &process);
@@ -2600,6 +2601,7 @@ e_list_gather_artifact_create(String8 key, B32 *cancel_signal, B32 *retry_out, U
     key_read_off += str8_deserial_read_struct(key, key_read_off, &member_element_off);
     key_read_off += str8_deserial_read_struct(key, key_read_off, &member_size);
     key_read_off += str8_deserial_read_struct(key, key_read_off, &space_read);
+    key_read_off += str8_deserial_read_struct(key, key_read_off, &exclude_off);
   }
   
   //- rjf: gather chain
@@ -2624,6 +2626,27 @@ e_list_gather_artifact_create(String8 key, B32 *cancel_signal, B32 *retry_out, U
   {
     U64 hit_slots_count = 4096;
     HitOffsetNode **hit_slots = push_array(scratch.arena, HitOffsetNode *, hit_slots_count);
+
+    //- rjf: pre-populate hit table with exclude address (for circular lists with sentinel)
+    //       If exclude_off wasn't provided, try to compute it by reading first_node->_Prev
+    //       (In MSVC's std::list, _Prev comes right after _Next in the node structure)
+    U64 actual_exclude_off = exclude_off;
+    if(actual_exclude_off == 0 && base_off != 0)
+    {
+      // Try reading _Prev (which is at offset member_element_off + member_size, i.e., right after _Next)
+      U64 prev_member_off = member_element_off + member_size;
+      B32 read_stale = 0;
+      ctrl_process_memory_read(process, r1u64(base_off + prev_member_off, base_off + prev_member_off + member_size), &read_stale, &actual_exclude_off, 0);
+    }
+    if(actual_exclude_off != 0)
+    {
+      U64 hash = u64_hash_from_str8(str8_struct(&actual_exclude_off));
+      U64 slot_idx = hash%hit_slots_count;
+      HitOffsetNode *n = push_array(scratch.arena, HitOffsetNode, 1);
+      n->off = actual_exclude_off;
+      SLLStackPush(hit_slots[slot_idx], n);
+    }
+
     for(U64 off = base_off, next_off = 0;; off = next_off)
     {
       //- rjf: see if we've cycled
@@ -2737,8 +2760,6 @@ struct E_ListIRExt
   U64 *offs;
   U64 offs_count;
   String8 value_member_name;
-  B32 has_max_count;
-  E_Expr *max_count_expr;
 };
 
 E_TYPE_IREXT_FUNCTION_DEF(list)
@@ -2803,13 +2824,11 @@ E_TYPE_IREXT_FUNCTION_DEF(list)
     value_member_name = type->args[1]->string;
   }
 
-  //- rjf: get optional max count (third argument)
-  B32 has_max_count = 0;
-  E_Expr *max_count_expr = 0;
+  //- rjf: get optional exclude expression (third argument) - for circular lists with sentinel
+  E_Expr *exclude_expr = 0;
   if(type->args != 0 && type->count > 2)
   {
-    has_max_count = 1;
-    max_count_expr = type->args[2];
+    exclude_expr = type->args[2];
   }
 
   //- rjf: generate expansion info
@@ -2828,6 +2847,17 @@ E_TYPE_IREXT_FUNCTION_DEF(list)
     String8 bytecode = e_bytecode_from_oplist(scratch.arena, &oplist);
     E_Interpretation base_off_interpret = e_interpret(bytecode);
 
+    // rjf: evaluate exclude offset (if provided)
+    U64 exclude_off = 0;
+    if(exclude_expr != 0)
+    {
+      E_IRTreeAndType exclude_irtree = e_push_irtree_and_type_from_expr(scratch.arena, 0, &e_default_identifier_resolution_rule, 0, 0, exclude_expr);
+      E_OpList exclude_oplist = e_oplist_from_irtree(scratch.arena, exclude_irtree.root);
+      String8 exclude_bytecode = e_bytecode_from_oplist(scratch.arena, &exclude_oplist);
+      E_Interpretation exclude_interpret = e_interpret(exclude_bytecode);
+      exclude_off = exclude_interpret.value.u64;
+    }
+
     // rjf: get artifact
 #pragma pack(push, 1)
     struct
@@ -2837,6 +2867,7 @@ E_TYPE_IREXT_FUNCTION_DEF(list)
       U64 member_element_off;
       U64 member_size;
       E_SpaceRWFunction *space_read;
+      U64 exclude_off;
     }
     key_data =
     {
@@ -2847,6 +2878,7 @@ E_TYPE_IREXT_FUNCTION_DEF(list)
       next_link_member.off,
       e_type_byte_size_from_key(next_link_member.type_key),
       e_base_ctx->space_read,
+      exclude_off,
     };
 #pragma pack(pop)
     AC_Artifact gather_artifact = ac_artifact_from_key(access, str8_struct(&key_data), e_list_gather_artifact_create, e_list_gather_artifact_destroy, 0, .gen = e_space_gen(base_off_interpret.space));
@@ -2858,8 +2890,6 @@ E_TYPE_IREXT_FUNCTION_DEF(list)
     ext->offs = offs;
     ext->offs_count = offs_count;
     ext->value_member_name = push_str8_copy(arena, value_member_name);
-    ext->has_max_count = has_max_count;
-    ext->max_count_expr = max_count_expr;
     result.user_data = ext;
     
     access_close(access);
@@ -2876,16 +2906,6 @@ E_TYPE_EXPAND_INFO_FUNCTION_DEF(list)
   if(ext != 0)
   {
     count = ext->offs_count;
-    if(ext->has_max_count && ext->max_count_expr != 0)
-    {
-      U64 max_count = e_value_from_expr(ext->max_count_expr).u64;
-      // NOTE(rjf): Only apply limit if we got a valid non-zero count.
-      // A zero result likely means the expression didn't resolve correctly.
-      if(max_count > 0 && max_count < count)
-      {
-        count = max_count;
-      }
-    }
   }
   E_TypeExpandInfo info = {0, count};
   return info;
