@@ -589,7 +589,9 @@ ev_block_tree_from_eval(Arena *arena, EV_View *view, String8 filter, E_Eval root
         E_Expr *arg_copy = e_expr_copy(scratch2.arena, eval.expr);
         e_expr_push_child(raw_call, arg_copy);
         E_Eval raw_eval = e_eval_from_expr(raw_call);
-        E_TypeExpandInfo raw_type_info = type_expand_rule->info(scratch2.arena, raw_eval, task_filter);
+        // rjf: use the expand rule from the raw type, not the hooked type
+        E_TypeExpandRule *raw_expand_rule = e_expand_rule_from_type_key(raw_eval.irtree.type_key);
+        E_TypeExpandInfo raw_type_info = raw_expand_rule->info(scratch2.arena, raw_eval, task_filter);
         if(raw_type_info.expr_count > 0)
         {
           add_raw_view = 1;
