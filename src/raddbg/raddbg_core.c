@@ -11082,7 +11082,8 @@ rd_frame(void)
     //- rjf: begin evaluation
     //
     e_select_cache(rd_state->eval_cache);
-    
+    e_cache->hide_padding = rd_state->hide_struct_padding;
+
     ////////////////////////////
     //- rjf: build base evaluation context
     //
@@ -11824,15 +11825,16 @@ rd_frame(void)
       }
       type_views[] =
       {
-        { 1, 0, str8_lit_comp("std::vector<?>"),             str8_lit_comp("slice(_Mypair._Myval2._Myfirst, _Mypair._Myval2._Mylast - _Mypair._Myval2._Myfirst)") },
+        { 1, 0, str8_lit_comp("std::vector<?>"),             str8_lit_comp("array(_Mypair._Myval2._Myfirst, _Mypair._Myval2._Mylast - _Mypair._Myval2._Myfirst)") },
         { 1, 0, str8_lit_comp("std::unique_ptr<?>"),         str8_lit_comp("_Mypair._Myval2") },
         { 1, 0, str8_lit_comp("std::shared_ptr<?>"),         str8_lit_comp("*_Ptr") },
         { 1, 0, str8_lit_comp("std::basic_string<?>"),       str8_lit_comp("_Mypair._Myval2._Myres <= 15 ? array(_Mypair._Myval2._Bx._Buf, _Mypair._Myval2._Mysize) : array(_Mypair._Myval2._Bx._Ptr, _Mypair._Myval2._Mysize)") },
+        { 1, 0, str8_lit_comp("std::basic_string<?> const"), str8_lit_comp("_Mypair._Myval2._Myres <= 15 ? array(_Mypair._Myval2._Bx._Buf, _Mypair._Myval2._Mysize) : array(_Mypair._Myval2._Bx._Ptr, _Mypair._Myval2._Mysize)") },
         { 1, 0, str8_lit_comp("std::basic_string_view<?>"),  str8_lit_comp("array(_Mydata, _Mysize)") },
-        { 1, 0, str8_lit_comp("std::unordered_map<?>"),      str8_lit_comp("list(_List._Mypair._Myval2._Myhead->_Next, _Next)") },
-        { 1, 0, str8_lit_comp("std::unordered_set<?>"),      str8_lit_comp("list(_List._Mypair._Myval2._Myhead->_Next, _Next)") },
-        { 1, 0, str8_lit_comp("std::unordered_multimap<?>"), str8_lit_comp("list(_List._Mypair._Myval2._Myhead->_Next, _Next)") },
-        { 1, 0, str8_lit_comp("std::unordered_multiset<?>"), str8_lit_comp("list(_List._Mypair._Myval2._Myhead->_Next, _Next)") },
+        { 1, 0, str8_lit_comp("std::unordered_map<?>"),      str8_lit_comp("list(_List._Mypair._Myval2._Myhead->_Next, _Next, _Myval, _List._Mypair._Myval2._Myhead)") },
+        { 1, 0, str8_lit_comp("std::unordered_set<?>"),      str8_lit_comp("list(_List._Mypair._Myval2._Myhead->_Next, _Next, _Myval, _List._Mypair._Myval2._Myhead)") },
+        { 1, 0, str8_lit_comp("std::unordered_multimap<?>"), str8_lit_comp("list(_List._Mypair._Myval2._Myhead->_Next, _Next, _Myval, _List._Mypair._Myval2._Myhead)") },
+        { 1, 0, str8_lit_comp("std::unordered_multiset<?>"), str8_lit_comp("list(_List._Mypair._Myval2._Myhead->_Next, _Next, _Myval, _List._Mypair._Myval2._Myhead)") },
         { 0, 1, str8_lit_comp("FString"),                    str8_lit_comp("(TCHAR *)Data.AllocatorInstance.Data, Data.ArrayNum") },
         { 0, 1, str8_lit_comp("FAnsiString"),                str8_lit_comp("(ANSICHAR *)Data.AllocatorInstance.Data, Data.ArrayNum") },
         { 0, 1, str8_lit_comp("FUtf8String"),                str8_lit_comp("(UTF8CHAR *)Data.AllocatorInstance.Data, Data.ArrayNum") },
@@ -11927,6 +11929,7 @@ rd_frame(void)
     rd_state->alt_menu_bar_enabled = rd_setting_b32_from_name(str8_lit("focus_menu_bar_with_alt"));
     rd_state->use_default_stl_type_views = rd_setting_b32_from_name(str8_lit("use_default_stl_type_views"));
     rd_state->use_default_ue_type_views = rd_setting_b32_from_name(str8_lit("use_default_ue_type_views"));
+    rd_state->hide_struct_padding = rd_setting_b32_from_name(str8_lit("hide_struct_padding"));
     
     ////////////////////////////
     //- rjf: autosave if needed
@@ -14893,7 +14896,19 @@ rd_frame(void)
             RD_WindowState *ws = rd_window_state_from_cfg(window);
             ws->dev_menu_is_open ^= 1;
           }break;
-          
+
+          //- rjf: settings toggles
+          case RD_CmdKind_ToggleHideStructPadding:
+          {
+            CFG_Node *user = cfg_node_child_from_string(cfg_node_root(), str8_lit("user"));
+            if(user != &cfg_nil_node)
+            {
+              B32 current_value = rd_setting_b32_from_name(str8_lit("hide_struct_padding"));
+              CFG_Node *setting = cfg_node_child_from_string_or_alloc(rd_state->cfg, user, str8_lit("hide_struct_padding"));
+              cfg_node_new_replace(rd_state->cfg, setting, current_value ? str8_lit("0") : str8_lit("1"));
+            }
+          }break;
+
           //- rjf: general entity operations
           case RD_CmdKind_SelectCfg:
           case RD_CmdKind_SelectTarget:

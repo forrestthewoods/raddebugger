@@ -28,6 +28,18 @@ Build options can be combined: `build raddbg clang release asan`
 
 For Linux (WSL): `./build.sh [target] [clang|gcc] [debug|release]`
 
+**Claude Code build commands** (use `cmd /c` since Bash tool runs in WSL):
+```bash
+# Run metagen to regenerate code from .mdesk files (required after modifying .mdesk)
+cmd /c "build.bat meta"
+
+# Build raddbg
+cmd /c "build.bat raddbg"
+
+# Run metagen AND build raddbg in one command
+cmd /c "build.bat meta raddbg"
+```
+
 ## Running Tests
 
 ```batch

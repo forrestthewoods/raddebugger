@@ -12,7 +12,28 @@
       "Bash(where:*)",
       "Bash(cmd //c build.bat raddbg)",
       "Bash(cmd //c \"cd /D c:\\\\source_control\\\\raddebugger_agents\\\\issue_2 && build.bat raddbg\")",
-      "Bash(cmd //c \"c:\\\\source_control\\\\raddebugger_agents\\\\issue_2\\\\build.bat raddbg\")"
+      "Bash(cmd //c \"c:\\\\source_control\\\\raddebugger_agents\\\\issue_2\\\\build.bat raddbg\")",
+      "Bash(xargs cat:*)",
+      "Bash(c:)",
+      "Bash(c:source_controlraddebugger_agentsissue_2build.bat raddbg)",
+      "Bash(/mnt/c/source_control/raddebugger_agents/issue_2/build.bat raddbg)",
+      "Bash(powershell.exe -Command \"cd ''c:\\\\source_control\\\\raddebugger_agents\\\\issue_2''; .\\\\build.bat raddbg\")",
+      "Bash(grep:*)",
+      "Bash(build.bat)",
+      "Bash(cmd.exe /c \"cd /d c:\\\\source_control\\\\raddebugger_agents\\\\issue_2 && build\")",
+      "Bash(cmd.exe /c \"cd /d c:\\\\source_control\\\\raddebugger_agents\\\\issue_2 && build.bat 2>&1\")",
+      "Bash(powershell.exe -Command \"cd ''c:\\\\source_control\\\\raddebugger_agents\\\\issue_2''; .\\\\build.bat meta raddbg\")",
+      "Bash(powershell.exe -Command \"cd ''c:\\\\source_control\\\\raddebugger_agents\\\\issue_2\\\\build''; .\\\\metagen.exe\")",
+      "Bash(find:*)",
+      "Bash(build.bat meta)",
+      "Bash(cmd /c \"build.bat meta\")",
+      "Bash(cmd /c \"build.bat raddbg\")",
+      "Bash(cmd /c \"build\\\\metagen.exe\")",
+      "Bash(cmd /c \"dir build\\\\*.exe\")",
+      "Bash(metagen.exe:*)",
+      "Bash(cmd /c \"build.bat meta raddbg\")",
+      "Bash(cmd /c \"git diff src/raddbg/generated/raddbg.meta.h | head -100\")",
+      "Bash(cmd /c \"git status src/raddbg/generated/raddbg.meta.h\")"
     ]
   }
 }
