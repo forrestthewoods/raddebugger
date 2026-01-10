@@ -3127,6 +3127,170 @@ E_TYPE_EXPAND_RANGE_FUNCTION_DEF(slice)
 }
 
 ////////////////////////////////
+//~ rjf: (Built-In Type Hooks) `tuple` lens
+//
+// MSVC's std::tuple uses recursive inheritance where each level stores one
+// element in _Myfirst._Val. This lens walks the type's data members to find
+// all _Myfirst members (from the inheritance chain) and presents them as
+// indexed tuple elements.
+
+typedef struct E_TupleIRExt E_TupleIRExt;
+struct E_TupleIRExt
+{
+  U64 element_count;
+  U64 *element_offs;
+  E_TypeKey *element_type_keys;
+  String8 *element_access_exprs; // expressions to access each element, e.g. "_Myfirst._Val"
+};
+
+E_TYPE_IREXT_FUNCTION_DEF(tuple)
+{
+  E_IRExt result = {0};
+  E_TupleIRExt *ext = push_array(arena, E_TupleIRExt, 1);
+  {
+    Temp scratch = scratch_begin(&arena, 1);
+
+    // rjf: unwrap to get the struct/class type
+    E_TypeKey struct_type_key = e_type_key_unwrap(irtree->type_key, E_TypeUnwrapFlag_All);
+    E_TypeKind type_kind = e_type_kind_from_key(struct_type_key);
+
+    if(type_kind == E_TypeKind_Struct || type_kind == E_TypeKind_Class)
+    {
+      // rjf: get all data members (includes inherited)
+      E_MemberArray members = e_type_data_members_from_key__cached(struct_type_key);
+
+      // rjf: find all members named _Myfirst (these are the tuple elements)
+      // MSVC's tuple stores elements as _Tuple_val<T> with a _Val member inside
+      typedef struct TupleElement TupleElement;
+      struct TupleElement
+      {
+        TupleElement *next;
+        U64 off;
+        E_TypeKey type_key;
+      };
+      TupleElement *first_element = 0;
+      TupleElement *last_element = 0;
+      U64 element_count = 0;
+
+      for(U64 idx = 0; idx < members.count; idx += 1)
+      {
+        E_Member *member = &members.v[idx];
+        if(str8_match(member->name, str8_lit("_Myfirst"), 0))
+        {
+          // rjf: found a _Myfirst member - get its _Val member's type and offset
+          E_TypeKey myfirst_type = e_type_key_unwrap(member->type_key, E_TypeUnwrapFlag_AllDecorative);
+          E_MemberArray myfirst_members = e_type_data_members_from_key__cached(myfirst_type);
+
+          for(U64 midx = 0; midx < myfirst_members.count; midx += 1)
+          {
+            E_Member *val_member = &myfirst_members.v[midx];
+            if(str8_match(val_member->name, str8_lit("_Val"), 0))
+            {
+              TupleElement *elem = push_array(scratch.arena, TupleElement, 1);
+              elem->off = member->off + val_member->off;
+              elem->type_key = val_member->type_key;
+              SLLQueuePush(first_element, last_element, elem);
+              element_count += 1;
+              break;
+            }
+          }
+        }
+      }
+
+      // rjf: build arrays from linked list (reverse order - MSVC stores last template arg first)
+      ext->element_count = element_count;
+      ext->element_offs = push_array(arena, U64, element_count);
+      ext->element_type_keys = push_array(arena, E_TypeKey, element_count);
+      ext->element_access_exprs = push_array(arena, String8, element_count);
+
+      U64 elem_idx = element_count;
+      for(TupleElement *elem = first_element; elem != 0; elem = elem->next)
+      {
+        elem_idx -= 1;
+        ext->element_offs[elem_idx] = elem->off;
+        ext->element_type_keys[elem_idx] = elem->type_key;
+      }
+    }
+
+    scratch_end(scratch);
+  }
+  result.user_data = ext;
+  return result;
+}
+
+E_TYPE_ACCESS_FUNCTION_DEF(tuple)
+{
+  E_IRTreeAndType result = {&e_irnode_nil};
+  E_TupleIRExt *ext = (E_TupleIRExt *)lhs_irtree->user_data;
+  if(ext != 0 && expr->kind == E_ExprKind_ArrayIndex)
+  {
+    Temp scratch = scratch_begin(&arena, 1);
+
+    // rjf: compute index
+    E_Expr *rhs_expr = expr->last;
+    E_IRTreeAndType rhs_irtree = e_push_irtree_and_type_from_expr(scratch.arena, overridden, &e_default_identifier_resolution_rule, 0, 0, rhs_expr);
+    E_OpList rhs_oplist = e_oplist_from_irtree(scratch.arena, rhs_irtree.root);
+    String8 rhs_bytecode = e_bytecode_from_oplist(scratch.arena, &rhs_oplist);
+    E_Interpretation rhs_interpret = e_interpret(rhs_bytecode);
+    U64 idx = rhs_interpret.value.u64;
+
+    // rjf: get element offset and type
+    if(idx < ext->element_count)
+    {
+      result.root = e_irtree_const_u(arena, ext->element_offs[idx]);
+      result.type_key = ext->element_type_keys[idx];
+      result.mode = E_Mode_Offset;
+    }
+
+    scratch_end(scratch);
+  }
+  return result;
+}
+
+E_TYPE_EXPAND_INFO_FUNCTION_DEF(tuple)
+{
+  E_TupleIRExt *ext = (E_TupleIRExt *)eval.irtree.user_data;
+  U64 count = 0;
+  if(ext != 0)
+  {
+    count = ext->element_count;
+  }
+  E_TypeExpandInfo info = {ext, count};
+  return info;
+}
+
+E_TYPE_EXPAND_RANGE_FUNCTION_DEF(tuple)
+{
+  E_TupleIRExt *ext = (E_TupleIRExt *)user_data;
+  U64 read_range_count = dim_1u64(idx_range);
+  for(U64 idx = 0; idx < read_range_count; idx += 1)
+  {
+    U64 elem_idx = idx_range.min + idx;
+    if(ext != 0 && elem_idx < ext->element_count)
+    {
+      // Generate expression that reads from the element's offset
+      // Format: *cast(ElementType *)((U8 *)&raw($) + offset)
+      E_TypeKey elem_type = ext->element_type_keys[elem_idx];
+      E_Type *type = e_type_from_key(elem_type);
+      U64 off = ext->element_offs[elem_idx];
+      if(type != 0 && type->name.size > 0)
+      {
+        evals_out[idx] = e_eval_wrapf(eval, "*(cast(%S *)((U8 *)(&raw($)) + %I64u))", type->name, off);
+      }
+      else
+      {
+        // Fallback for types without names
+        evals_out[idx] = e_eval_wrapf(eval, "$[%I64u]", elem_idx);
+      }
+    }
+    else
+    {
+      evals_out[idx] = e_eval_wrapf(eval, "$[%I64u]", elem_idx);
+    }
+  }
+}
+
+////////////////////////////////
 //~ rjf: (Built-In Type Hooks) `folder` type
 
 typedef struct E_FolderAccel E_FolderAccel;
