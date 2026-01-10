@@ -3471,6 +3471,231 @@ E_TYPE_EXPAND_RANGE_FUNCTION_DEF(jai_table)
 }
 
 ////////////////////////////////
+//~ rjf: (Built-In Type Hooks) `rust_hashmap` lens
+//
+// Rust's HashMap uses hashbrown's Swiss Table design:
+// - base.table.table.items - count of items
+// - base.table.table.ctrl.pointer - pointer to control bytes
+// - Control byte: (ctrl[i] & 0x80) == 0 means bucket is populated
+// - Data stored at negative indices: ((tuple*)ctrl)[-(i + 1)]
+// - Tuple has .__0 for key and .__1 for value
+
+typedef struct E_RustHashMapIRExt E_RustHashMapIRExt;
+struct E_RustHashMapIRExt
+{
+  String8 tuple_type_name;  // Full tuple type name for casting
+  U64 tuple_size;           // Size of the (K, V) tuple
+};
+
+E_TYPE_IREXT_FUNCTION_DEF(rust_hashmap)
+{
+  E_IRExt result = {0};
+  E_RustHashMapIRExt *ext = push_array(arena, E_RustHashMapIRExt, 1);
+  {
+    Temp scratch = scratch_begin(&arena, 1);
+
+    // rjf: unwrap to get the struct type
+    E_TypeKey struct_type_key = e_type_key_unwrap(irtree->type_key, E_TypeUnwrapFlag_All);
+    E_TypeKind type_kind = e_type_kind_from_key(struct_type_key);
+
+    if(type_kind == E_TypeKind_Struct || type_kind == E_TypeKind_Class)
+    {
+      // rjf: navigate to base.table.table.ctrl.pointer to find the tuple type
+      // The ctrl.pointer type should be a pointer, and the tuple data is before it
+      E_MemberArray members = e_type_data_members_from_key__cached(struct_type_key);
+
+      // rjf: find 'base' member
+      E_Member *base_member = 0;
+      for(U64 idx = 0; idx < members.count; idx += 1)
+      {
+        if(str8_match(members.v[idx].name, str8_lit("base"), 0))
+        {
+          base_member = &members.v[idx];
+          break;
+        }
+      }
+
+      if(base_member != 0)
+      {
+        // rjf: navigate base.table.table.ctrl
+        E_TypeKey base_type = e_type_key_unwrap(base_member->type_key, E_TypeUnwrapFlag_AllDecorative);
+        E_MemberArray base_members = e_type_data_members_from_key__cached(base_type);
+
+        E_Member *table_member = 0;
+        for(U64 idx = 0; idx < base_members.count; idx += 1)
+        {
+          if(str8_match(base_members.v[idx].name, str8_lit("table"), 0))
+          {
+            table_member = &base_members.v[idx];
+            break;
+          }
+        }
+
+        if(table_member != 0)
+        {
+          E_TypeKey table_type = e_type_key_unwrap(table_member->type_key, E_TypeUnwrapFlag_AllDecorative);
+          E_MemberArray table_members = e_type_data_members_from_key__cached(table_type);
+
+          E_Member *inner_table_member = 0;
+          for(U64 idx = 0; idx < table_members.count; idx += 1)
+          {
+            if(str8_match(table_members.v[idx].name, str8_lit("table"), 0))
+            {
+              inner_table_member = &table_members.v[idx];
+              break;
+            }
+          }
+
+          if(inner_table_member != 0)
+          {
+            E_TypeKey inner_table_type = e_type_key_unwrap(inner_table_member->type_key, E_TypeUnwrapFlag_AllDecorative);
+            E_MemberArray inner_members = e_type_data_members_from_key__cached(inner_table_type);
+
+            E_Member *ctrl_member = 0;
+            for(U64 idx = 0; idx < inner_members.count; idx += 1)
+            {
+              if(str8_match(inner_members.v[idx].name, str8_lit("ctrl"), 0))
+              {
+                ctrl_member = &inner_members.v[idx];
+                break;
+              }
+            }
+
+            if(ctrl_member != 0)
+            {
+              // rjf: ctrl is a NonNull<u8> wrapper, get to the pointer member
+              E_TypeKey ctrl_type = e_type_key_unwrap(ctrl_member->type_key, E_TypeUnwrapFlag_AllDecorative);
+              E_MemberArray ctrl_members = e_type_data_members_from_key__cached(ctrl_type);
+
+              E_Member *pointer_member = 0;
+              for(U64 idx = 0; idx < ctrl_members.count; idx += 1)
+              {
+                if(str8_match(ctrl_members.v[idx].name, str8_lit("pointer"), 0))
+                {
+                  pointer_member = &ctrl_members.v[idx];
+                  break;
+                }
+              }
+
+              if(pointer_member != 0)
+              {
+                // rjf: The tuple type can be extracted from the marker member
+                // which is at base.table level (not base.table.table)
+                // marker is PhantomData<(K,V)>
+                E_Member *marker_member = 0;
+                for(U64 idx = 0; idx < table_members.count; idx += 1)
+                {
+                  if(str8_match(table_members.v[idx].name, str8_lit("marker"), 0))
+                  {
+                    marker_member = &table_members.v[idx];
+                    break;
+                  }
+                }
+
+                if(marker_member != 0)
+                {
+                  // rjf: marker is PhantomData<(K, V)> - extract (K, V) type from it
+                  E_Type *marker_type = e_type_from_key(marker_member->type_key);
+                  if(marker_type != 0 && marker_type->name.size > 0)
+                  {
+                    // Type name is like "core::marker::PhantomData<tuple$<i32,alloc::string::String>>"
+                    // We need to extract the tuple type inside the angle brackets
+                    String8 marker_name = marker_type->name;
+
+                    // Find the first '<' and get what's inside
+                    U64 angle_pos = str8_find_needle(marker_name, 0, str8_lit("<"), 0);
+                    if(angle_pos < marker_name.size)
+                    {
+                      // Skip the '<' and find matching '>'
+                      String8 inner = str8_skip(marker_name, angle_pos + 1);
+                      // Remove trailing '>' and whitespace
+                      if(inner.size > 0 && inner.str[inner.size - 1] == '>')
+                      {
+                        inner = str8_chop(inner, 1);
+                        inner = str8_skip_chop_whitespace(inner);
+                      }
+
+                      if(inner.size > 0)
+                      {
+                        ext->tuple_type_name = push_str8_copy(arena, inner);
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    scratch_end(scratch);
+  }
+  result.user_data = ext;
+  return result;
+}
+
+E_TYPE_ACCESS_FUNCTION_DEF(rust_hashmap)
+{
+  E_IRTreeAndType result = {&e_irnode_nil};
+  // Use default access handling
+  result = E_TYPE_ACCESS_FUNCTION_NAME(default)(arena, overridden, expr, lhs_irtree);
+  return result;
+}
+
+E_TYPE_EXPAND_INFO_FUNCTION_DEF(rust_hashmap)
+{
+  E_RustHashMapIRExt *ext = (E_RustHashMapIRExt *)eval.irtree.user_data;
+  U64 count = 0;
+
+  // rjf: get items count from base.table.table.items
+  count = e_value_eval_from_eval(e_eval_wrapf(eval, "$.base.table.table.items")).value.u64;
+
+  E_TypeExpandInfo info = {ext, count};
+  return info;
+}
+
+E_TYPE_EXPAND_RANGE_FUNCTION_DEF(rust_hashmap)
+{
+  E_RustHashMapIRExt *ext = (E_RustHashMapIRExt *)user_data;
+  U64 read_range_count = dim_1u64(idx_range);
+
+  if(ext != 0 && ext->tuple_type_name.size > 0)
+  {
+    // rjf: get total capacity (we need to scan ctrl bytes)
+    U64 items = e_value_eval_from_eval(e_eval_wrapf(eval, "$.base.table.table.items")).value.u64;
+    U64 growth_left = e_value_eval_from_eval(e_eval_wrapf(eval, "$.base.table.table.growth_left")).value.u64;
+    U64 capacity = items + growth_left;
+
+    // rjf: for each requested display index, find the corresponding bucket
+    U64 display_idx = 0;
+    U64 valid_idx = 0;
+
+    for(U64 bucket_idx = 0; bucket_idx < capacity && display_idx < read_range_count; bucket_idx += 1)
+    {
+      // rjf: read control byte
+      U64 ctrl = e_value_eval_from_eval(e_eval_wrapf(eval, "$.base.table.table.ctrl.pointer[%I64u]", bucket_idx)).value.u64;
+
+      // rjf: check if bucket is populated (high bit clear)
+      if((ctrl & 0x80) == 0)
+      {
+        if(valid_idx >= idx_range.min && valid_idx < idx_range.max)
+        {
+          // rjf: generate expression for this bucket's tuple
+          // The tuple is at negative index: ((TupleType*)ctrl)[-(bucket_idx + 1)]
+          // Use pointer arithmetic: *(ctrl_ptr - (bucket_idx + 1) * sizeof(tuple))
+          evals_out[display_idx] = e_eval_wrapf(eval,
+            "*(cast(%S *)($.base.table.table.ctrl.pointer) - %I64u)",
+            ext->tuple_type_name, bucket_idx + 1);
+          display_idx += 1;
+        }
+        valid_idx += 1;
+      }
+    }
+  }
+}
+
+////////////////////////////////
 //~ rjf: (Built-In Type Hooks) `folder` type
 
 typedef struct E_FolderAccel E_FolderAccel;

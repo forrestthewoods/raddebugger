@@ -185,6 +185,14 @@ E_TYPE_EXPAND_INFO_FUNCTION_DEF(jai_table);
 E_TYPE_EXPAND_RANGE_FUNCTION_DEF(jai_table);
 
 ////////////////////////////////
+//~ rjf: (Built-In Type Hooks) `rust_hashmap` lens
+
+E_TYPE_IREXT_FUNCTION_DEF(rust_hashmap);
+E_TYPE_ACCESS_FUNCTION_DEF(rust_hashmap);
+E_TYPE_EXPAND_INFO_FUNCTION_DEF(rust_hashmap);
+E_TYPE_EXPAND_RANGE_FUNCTION_DEF(rust_hashmap);
+
+////////////////////////////////
 //~ rjf: (Built-In Type Hooks) `only`, `omit` lenses
 
 E_TYPE_EXPAND_INFO_FUNCTION_DEF(only_and_omit);
