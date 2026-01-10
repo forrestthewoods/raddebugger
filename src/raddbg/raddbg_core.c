@@ -11843,6 +11843,8 @@ rd_frame(void)
         { 1, 0, str8_lit_comp("Table(?)"),                    str8_lit_comp("jai_table($)") },
         // Rust types
         { 1, 0, str8_lit_comp("std::collections::hash::map::HashMap<?>"), str8_lit_comp("rust_hashmap($)") },
+        { 1, 0, str8_lit_comp("alloc::string::String"),                   str8_lit_comp("array(vec.buf.inner.ptr.pointer.pointer, vec.len)") },
+        { 1, 0, str8_lit_comp("alloc::vec::Vec<?>"),                      str8_lit_comp("array(buf.inner.ptr.pointer.pointer, len)") },
         { 0, 1, str8_lit_comp("FString"),                    str8_lit_comp("(TCHAR *)Data.AllocatorInstance.Data, Data.ArrayNum") },
         { 0, 1, str8_lit_comp("FAnsiString"),                str8_lit_comp("(ANSICHAR *)Data.AllocatorInstance.Data, Data.ArrayNum") },
         { 0, 1, str8_lit_comp("FUtf8String"),                str8_lit_comp("(UTF8CHAR *)Data.AllocatorInstance.Data, Data.ArrayNum") },
