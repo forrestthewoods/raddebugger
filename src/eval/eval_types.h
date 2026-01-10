@@ -177,6 +177,14 @@ E_TYPE_EXPAND_INFO_FUNCTION_DEF(tuple);
 E_TYPE_EXPAND_RANGE_FUNCTION_DEF(tuple);
 
 ////////////////////////////////
+//~ rjf: (Built-In Type Hooks) `jai_table` lens
+
+E_TYPE_IREXT_FUNCTION_DEF(jai_table);
+E_TYPE_ACCESS_FUNCTION_DEF(jai_table);
+E_TYPE_EXPAND_INFO_FUNCTION_DEF(jai_table);
+E_TYPE_EXPAND_RANGE_FUNCTION_DEF(jai_table);
+
+////////////////////////////////
 //~ rjf: (Built-In Type Hooks) `only`, `omit` lenses
 
 E_TYPE_EXPAND_INFO_FUNCTION_DEF(only_and_omit);

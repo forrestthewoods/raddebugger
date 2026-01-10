@@ -11731,6 +11731,7 @@ rd_frame(void)
         {str8_lit("slice"),       0, 0, 1,        E_TYPE_IREXT_FUNCTION_NAME(slice), E_TYPE_ACCESS_FUNCTION_NAME(slice), {E_TYPE_EXPAND_INFO_FUNCTION_NAME(slice), E_TYPE_EXPAND_RANGE_FUNCTION_NAME(slice)}},
         {str8_lit("list"),        0, 0, 1,        E_TYPE_IREXT_FUNCTION_NAME(list), E_TYPE_ACCESS_FUNCTION_NAME(list), {E_TYPE_EXPAND_INFO_FUNCTION_NAME(list), E_TYPE_EXPAND_RANGE_FUNCTION_NAME(list)}},
         {str8_lit("tuple"),       0, 0, 1,        E_TYPE_IREXT_FUNCTION_NAME(tuple), E_TYPE_ACCESS_FUNCTION_NAME(tuple), {E_TYPE_EXPAND_INFO_FUNCTION_NAME(tuple), E_TYPE_EXPAND_RANGE_FUNCTION_NAME(tuple)}},
+        {str8_lit("jai_table"),   0, 0, 1,        E_TYPE_IREXT_FUNCTION_NAME(jai_table), E_TYPE_ACCESS_FUNCTION_NAME(jai_table), {E_TYPE_EXPAND_INFO_FUNCTION_NAME(jai_table), E_TYPE_EXPAND_RANGE_FUNCTION_NAME(jai_table)}},
         {str8_lit("text"),        0, 0, 0,        0, 0, {0}, RD_VIEW_UI_FUNCTION_NAME(text),              EV_EXPAND_RULE_INFO_FUNCTION_NAME(text)},
         {str8_lit("disasm"),      0, 0, 0,        0, 0, {0}, RD_VIEW_UI_FUNCTION_NAME(disasm),            EV_EXPAND_RULE_INFO_FUNCTION_NAME(disasm)},
         {str8_lit("memory"),      0, 0, 0,        0, 0, {0}, RD_VIEW_UI_FUNCTION_NAME(memory),            EV_EXPAND_RULE_INFO_FUNCTION_NAME(memory)},
@@ -11837,6 +11838,8 @@ rd_frame(void)
         { 1, 0, str8_lit_comp("std::unordered_multimap<?>"), str8_lit_comp("list(_List._Mypair._Myval2._Myhead->_Next, _Next, _Myval, _List._Mypair._Myval2._Myhead)") },
         { 1, 0, str8_lit_comp("std::unordered_multiset<?>"), str8_lit_comp("list(_List._Mypair._Myval2._Myhead->_Next, _Next, _Myval, _List._Mypair._Myval2._Myhead)") },
         { 1, 0, str8_lit_comp("std::tuple<?>"),               str8_lit_comp("tuple($)") },
+        // Jai types (using stl flag for now, can add separate jai flag later)
+        { 1, 0, str8_lit_comp("Table(?)"),                    str8_lit_comp("jai_table($)") },
         { 0, 1, str8_lit_comp("FString"),                    str8_lit_comp("(TCHAR *)Data.AllocatorInstance.Data, Data.ArrayNum") },
         { 0, 1, str8_lit_comp("FAnsiString"),                str8_lit_comp("(ANSICHAR *)Data.AllocatorInstance.Data, Data.ArrayNum") },
         { 0, 1, str8_lit_comp("FUtf8String"),                str8_lit_comp("(UTF8CHAR *)Data.AllocatorInstance.Data, Data.ArrayNum") },

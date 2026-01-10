@@ -3291,6 +3291,186 @@ E_TYPE_EXPAND_RANGE_FUNCTION_DEF(tuple)
 }
 
 ////////////////////////////////
+//~ rjf: (Built-In Type Hooks) `jai_table` lens
+//
+// Jai's Hash_Table uses a flat array of Entry structs where each entry has:
+// - hash: u32 (0=never occupied, 1=removed, >=2=valid)
+// - key: Key_Type
+// - value: Value_Type
+// This lens filters to show only valid entries (hash >= 2).
+
+typedef struct E_JaiTableIRExt E_JaiTableIRExt;
+struct E_JaiTableIRExt
+{
+  String8 entries_data_name;    // "data" member of entries slice
+  String8 entries_count_name;   // "count" member of entries slice
+  String8 entry_hash_name;      // "hash" member of Entry
+  String8 entry_key_name;       // "key" member of Entry
+  String8 entry_value_name;     // "value" member of Entry
+  E_TypeKey entry_type_key;     // Type key for Entry
+  U64 entry_size;               // sizeof(Entry)
+};
+
+E_TYPE_IREXT_FUNCTION_DEF(jai_table)
+{
+  E_IRExt result = {0};
+  E_JaiTableIRExt *ext = push_array(arena, E_JaiTableIRExt, 1);
+  {
+    Temp scratch = scratch_begin(&arena, 1);
+
+    // rjf: unwrap to get the struct type
+    E_TypeKey struct_type_key = e_type_key_unwrap(irtree->type_key, E_TypeUnwrapFlag_All);
+    E_TypeKind type_kind = e_type_kind_from_key(struct_type_key);
+
+    if(type_kind == E_TypeKind_Struct || type_kind == E_TypeKind_Class)
+    {
+      // rjf: get members and find 'entries' member
+      E_MemberArray members = e_type_data_members_from_key__cached(struct_type_key);
+      E_Member *entries_member = 0;
+
+      for(U64 idx = 0; idx < members.count; idx += 1)
+      {
+        E_Member *member = &members.v[idx];
+        if(str8_match(member->name, str8_lit("entries"), 0))
+        {
+          entries_member = member;
+          break;
+        }
+      }
+
+      if(entries_member != 0)
+      {
+        // rjf: entries is a Jai slice: struct { count: s64, data: *Entry }
+        E_TypeKey entries_type_key = e_type_key_unwrap(entries_member->type_key, E_TypeUnwrapFlag_AllDecorative);
+        E_MemberArray entries_members = e_type_data_members_from_key__cached(entries_type_key);
+
+        E_Member *data_member = 0;
+        E_Member *count_member = 0;
+
+        for(U64 idx = 0; idx < entries_members.count; idx += 1)
+        {
+          E_Member *member = &entries_members.v[idx];
+          if(str8_match(member->name, str8_lit("data"), 0))
+          {
+            data_member = member;
+          }
+          else if(str8_match(member->name, str8_lit("count"), 0))
+          {
+            count_member = member;
+          }
+        }
+
+        if(data_member != 0 && count_member != 0)
+        {
+          ext->entries_data_name = push_str8_copy(arena, data_member->name);
+          ext->entries_count_name = push_str8_copy(arena, count_member->name);
+
+          // rjf: get Entry type from data pointer
+          E_TypeKey data_ptr_type = e_type_key_unwrap(data_member->type_key, E_TypeUnwrapFlag_AllDecorative);
+          E_TypeKey entry_type_key = e_type_key_direct(data_ptr_type);
+          entry_type_key = e_type_key_unwrap(entry_type_key, E_TypeUnwrapFlag_AllDecorative);
+          ext->entry_type_key = entry_type_key;
+          ext->entry_size = e_type_byte_size_from_key(entry_type_key);
+
+          // rjf: find hash, key, value members of Entry
+          E_MemberArray entry_members = e_type_data_members_from_key__cached(entry_type_key);
+          for(U64 idx = 0; idx < entry_members.count; idx += 1)
+          {
+            E_Member *member = &entry_members.v[idx];
+            if(str8_match(member->name, str8_lit("hash"), 0))
+            {
+              ext->entry_hash_name = push_str8_copy(arena, member->name);
+            }
+            else if(str8_match(member->name, str8_lit("key"), 0))
+            {
+              ext->entry_key_name = push_str8_copy(arena, member->name);
+            }
+            else if(str8_match(member->name, str8_lit("value"), 0))
+            {
+              ext->entry_value_name = push_str8_copy(arena, member->name);
+            }
+          }
+        }
+      }
+    }
+
+    scratch_end(scratch);
+  }
+  result.user_data = ext;
+  return result;
+}
+
+E_TYPE_ACCESS_FUNCTION_DEF(jai_table)
+{
+  E_IRTreeAndType result = {&e_irnode_nil};
+  // For now, use default access - indexed access will be handled by expand_range
+  // generating wrapped expressions
+  result = E_TYPE_ACCESS_FUNCTION_NAME(default)(arena, overridden, expr, lhs_irtree);
+  return result;
+}
+
+E_TYPE_EXPAND_INFO_FUNCTION_DEF(jai_table)
+{
+  E_JaiTableIRExt *ext = (E_JaiTableIRExt *)eval.irtree.user_data;
+  U64 valid_count = 0;
+
+  if(ext != 0 && ext->entries_count_name.size > 0 && ext->entry_hash_name.size > 0)
+  {
+    // rjf: get total entries count
+    U64 total_count = e_value_eval_from_eval(e_eval_wrapf(eval, "$.entries.%S", ext->entries_count_name)).value.u64;
+
+    // rjf: iterate through entries and count valid ones (hash >= 2)
+    for(U64 idx = 0; idx < total_count && idx < 100000; idx += 1)
+    {
+      U64 hash = e_value_eval_from_eval(e_eval_wrapf(eval, "$.entries.%S[%I64u].%S",
+                                                      ext->entries_data_name, idx, ext->entry_hash_name)).value.u64;
+      if(hash >= 2)
+      {
+        valid_count += 1;
+      }
+    }
+  }
+
+  E_TypeExpandInfo info = {ext, valid_count};
+  return info;
+}
+
+E_TYPE_EXPAND_RANGE_FUNCTION_DEF(jai_table)
+{
+  E_JaiTableIRExt *ext = (E_JaiTableIRExt *)user_data;
+  U64 read_range_count = dim_1u64(idx_range);
+
+  if(ext != 0 && ext->entries_count_name.size > 0 && ext->entry_hash_name.size > 0)
+  {
+    // rjf: get total entries count
+    U64 total_count = e_value_eval_from_eval(e_eval_wrapf(eval, "$.entries.%S", ext->entries_count_name)).value.u64;
+
+    // rjf: for each requested display index, find the corresponding entry index
+    U64 display_idx = 0;
+    U64 valid_idx = 0;
+
+    for(U64 entry_idx = 0; entry_idx < total_count && display_idx < read_range_count; entry_idx += 1)
+    {
+      U64 hash = e_value_eval_from_eval(e_eval_wrapf(eval, "$.entries.%S[%I64u].%S",
+                                                      ext->entries_data_name, entry_idx, ext->entry_hash_name)).value.u64;
+      if(hash >= 2)
+      {
+        // rjf: this is a valid entry
+        if(valid_idx >= idx_range.min && valid_idx < idx_range.max)
+        {
+          // rjf: generate expression for this entry's key-value pair
+          // Display as a tuple-like expression showing key and value
+          evals_out[display_idx] = e_eval_wrapf(eval, "$.entries.%S[%I64u]",
+                                                 ext->entries_data_name, entry_idx);
+          display_idx += 1;
+        }
+        valid_idx += 1;
+      }
+    }
+  }
+}
+
+////////////////////////////////
 //~ rjf: (Built-In Type Hooks) `folder` type
 
 typedef struct E_FolderAccel E_FolderAccel;
