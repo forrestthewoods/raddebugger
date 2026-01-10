@@ -85,6 +85,7 @@ struct EV_ExpandInfo
   B32 single_item; // all rows form a single "item" - a singular, but large, row
   B32 add_new_row; // also supports an 'add new row', as the final row, within `row_count`
   B32 rows_default_expanded;
+  B32 add_raw_view_row; // adds a "[raw view]" row that bypasses type views when expanded
 };
 
 #define EV_EXPAND_RULE_INFO_FUNCTION_SIG(name) EV_ExpandInfo name(Arena *arena, EV_View *view, String8 filter, E_Expr *expr)

@@ -567,13 +567,37 @@ ev_block_tree_from_eval(Arena *arena, EV_View *view, String8 filter, E_Eval root
       // rjf: get top-level lookup/expansion info
       E_TypeExpandInfo type_expand_info = type_expand_rule->info(arena, eval, task_filter);
       EV_ExpandInfo viz_expand_info = viz_expand_rule->info(arena, view, task_filter, eval.expr);
-      
+
       // rjf: determine expansion info
       U64 expansion_row_count = type_expand_info.expr_count;
       if(viz_expand_rule != &ev_nil_expand_rule)
       {
         expansion_row_count = viz_expand_info.row_count;
       }
+
+      // rjf: add raw view row for types with auto-hook (type view) that have expandable members
+      // we need to get the original type's member count to see if raw view makes sense
+      B32 add_raw_view = 0;
+      if(eval.irtree.auto_hook)
+      {
+        // rjf: get member count from original type by evaluating with raw()
+        Temp scratch2 = scratch_begin(&arena, 1);
+        E_Expr *raw_call = e_push_expr(scratch2.arena, E_ExprKind_Call, r1u64(0, 0));
+        E_Expr *raw_callee = e_push_expr(scratch2.arena, E_ExprKind_LeafIdentifier, r1u64(0, 0));
+        raw_callee->string = str8_lit("raw");
+        e_expr_push_child(raw_call, raw_callee);
+        E_Expr *arg_copy = e_expr_copy(scratch2.arena, eval.expr);
+        e_expr_push_child(raw_call, arg_copy);
+        E_Eval raw_eval = e_eval_from_expr(raw_call);
+        E_TypeExpandInfo raw_type_info = type_expand_rule->info(scratch2.arena, raw_eval, task_filter);
+        if(raw_type_info.expr_count > 0)
+        {
+          add_raw_view = 1;
+          expansion_row_count += 1;
+        }
+        scratch_end(scratch2);
+      }
+      viz_expand_info.add_raw_view_row = add_raw_view;
       expansion_row_count = Min(0x0fffffffffffffffull, expansion_row_count);
       
       // rjf: determine if this expansion supports child expansions
@@ -674,6 +698,15 @@ ev_block_tree_from_eval(Arena *arena, EV_View *view, String8 filter, E_Eval root
       {
         U64 split_num = child_nums[idx];
         U64 split_relative_idx = split_num - 1;
+        B32 is_raw_view_child = (child_keys[idx].child_id == max_U64 && viz_expand_info.add_raw_view_row);
+
+        // rjf: handle raw view row specially
+        if(is_raw_view_child)
+        {
+          split_num = expansion_row_count;
+          split_relative_idx = split_num - 1;
+        }
+
         if(split_relative_idx >= expansion_row_count)
         {
           continue;
@@ -682,7 +715,25 @@ ev_block_tree_from_eval(Arena *arena, EV_View *view, String8 filter, E_Eval root
         {
           Rng1U64 child_range = r1u64(split_relative_idx, split_relative_idx+1);
           E_Eval child_eval = {0};
-          type_expand_rule->range(arena, type_expand_info.user_data, eval, task_filter, r1u64(split_relative_idx, split_relative_idx+1), &child_eval);
+
+          // rjf: raw view row - create raw() wrapped expression
+          if(is_raw_view_child)
+          {
+            E_Expr *raw_call = e_push_expr(arena, E_ExprKind_Call, r1u64(0, 0));
+            E_Expr *raw_callee = e_push_expr(arena, E_ExprKind_LeafIdentifier, r1u64(0, 0));
+            raw_callee->string = str8_lit("raw");
+            e_expr_push_child(raw_call, raw_callee);
+            E_Expr *arg_copy = e_expr_copy(arena, eval.expr);
+            e_expr_push_child(raw_call, arg_copy);
+            child_eval = e_eval_from_expr(raw_call);
+            child_eval.irtree.type_key = e_type_key_cons_meta_display_name(child_eval.irtree.type_key, str8_lit("[raw view]"));
+          }
+          // rjf: normal row
+          else
+          {
+            type_expand_rule->range(arena, type_expand_info.user_data, eval, task_filter, r1u64(split_relative_idx, split_relative_idx+1), &child_eval);
+          }
+
           EV_Key child_key = child_keys[idx];
           BlockTreeBuildTask *task = push_array(scratch.arena, BlockTreeBuildTask, 1);
           SLLQueuePush(first_task, last_task, task);
@@ -1000,7 +1051,16 @@ ev_windowed_row_list_from_block_range_list(Arena *arena, EV_View *view, EV_Block
         }
         else
         {
-          n->v.block->type_expand_rule->range(arena, n->v.block->type_expand_info.user_data, n->v.block->eval, block_filter, block_relative_range__windowed, range_evals);
+          // rjf: adjust range to exclude raw view row if present (raw view row is handled separately)
+          Rng1U64 type_range = block_relative_range__windowed;
+          if(n->v.block->viz_expand_info.add_raw_view_row && type_range.max == n->v.block->row_count)
+          {
+            type_range.max = type_range.max > 0 ? type_range.max - 1 : 0;
+          }
+          if(type_range.max > type_range.min)
+          {
+            n->v.block->type_expand_rule->range(arena, n->v.block->type_expand_info.user_data, n->v.block->eval, block_filter, type_range, range_evals);
+          }
         }
         
         // rjf: no expansion operator applied -> push row for block expression; pass through block info
@@ -1023,18 +1083,43 @@ ev_windowed_row_list_from_block_range_list(Arena *arena, EV_View *view, EV_Block
         else for EachIndex(idx, range_exprs_count)
         {
           U64 child_num = block_relative_range.min + num_skipped + idx + 1;
-          U64 child_id = ev_block_id_from_num(n->v.block, child_num);
-          EV_Key row_key = ev_key_make(ev_hash_from_key(n->v.block->key), child_id);
-          E_Eval row_eval = range_evals[idx];
+          B32 is_raw_view_row = (n->v.block->viz_expand_info.add_raw_view_row && child_num == n->v.block->row_count);
           EV_WindowedRowNode *row_node = push_array(arena, EV_WindowedRowNode, 1);
           SLLQueuePush(rows.first, rows.last, row_node);
           rows.count += 1;
           EV_Row *row = &row_node->row;
-          row->block                = n->v.block;
-          row->key                  = row_key;
-          row->visual_size          = 1;
-          row->edit_string          = row_eval.string;
-          row->eval                 = row_eval;
+          row->block       = n->v.block;
+          row->visual_size = 1;
+
+          // rjf: raw view row - wrap expression with raw() to bypass visualization
+          if(is_raw_view_row)
+          {
+            // rjf: use a special child_id for the raw view row
+            U64 raw_view_child_id = max_U64;
+            row->key = ev_key_make(ev_hash_from_key(n->v.block->key), raw_view_child_id);
+            row->edit_string = str8_lit("[raw view]");
+            // rjf: create raw() wrapped expression
+            E_Expr *raw_call = e_push_expr(arena, E_ExprKind_Call, r1u64(0, 0));
+            E_Expr *raw_callee = e_push_expr(arena, E_ExprKind_LeafIdentifier, r1u64(0, 0));
+            raw_callee->string = str8_lit("raw");
+            e_expr_push_child(raw_call, raw_callee);
+            E_Expr *arg_copy = e_expr_copy(arena, n->v.block->eval.expr);
+            e_expr_push_child(raw_call, arg_copy);
+            E_Eval raw_eval = e_eval_from_expr(raw_call);
+            // rjf: wrap type with display name "[raw view]"
+            raw_eval.irtree.type_key = e_type_key_cons_meta_display_name(raw_eval.irtree.type_key, str8_lit("[raw view]"));
+            row->eval = raw_eval;
+          }
+          // rjf: normal row
+          else
+          {
+            U64 child_id = ev_block_id_from_num(n->v.block, child_num);
+            EV_Key row_key = ev_key_make(ev_hash_from_key(n->v.block->key), child_id);
+            E_Eval row_eval = range_evals[idx];
+            row->key         = row_key;
+            row->edit_string = row_eval.string;
+            row->eval        = row_eval;
+          }
         }
       }
     }
