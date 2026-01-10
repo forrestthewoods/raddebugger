@@ -319,7 +319,9 @@ RD_VocabTable:
         @default(1) use_default_stl_type_views: bool,
       @display_name('Use Default Unreal Engine Type Visualizers') @description("Enables the built-in type views for Unreal Engine types.")
         @default(1) use_default_ue_type_views: bool,
-      
+      @display_name('Hide Struct Padding') @description("Hides synthetic padding members ($padding_N) in struct expansions.")
+        @default(1) hide_struct_padding: bool,
+
       //- rjf: theme
       @default("None") @display_name('Project Theme') @description("The project's theme, which describes all colors used throughout the UI, and can override the user's theme.")
         'theme': string,
@@ -1124,6 +1126,9 @@ RD_CmdTable:    //               |        |              |                |     
   //- rjf: developer commands
   {ToggleDevMenu                  1        1              0                0               ""                                               Null               null              Nil                     Null       0  0  0  0  0  0  0                                                           Null                  "toggle_dev_menu"             "Toggle Developer Menu"                       "Opens and closes the developer menu."                                                                             ""                               ""                                                               }
   {LogMarker                      1        1              0                0               ""                                               Null               null              Nil                     Null       0  0  0  0  0  0  0                                                           Null                  "log_marker"                  "Log Marker"                                  "Logs a marker in the application log, to denote specific points in time within the log."                          ""                               ""                                                               }
+
+  //- rjf: settings toggles
+  {ToggleHideStructPadding        1        1              0                0               ""                                               Null               null              Nil                     Null       0  0  0  0  0  0  0                                                           Gear                  "toggle_hide_struct_padding"  "Toggle Hide Struct Padding"                  "Toggles whether synthetic padding members ($padding_N) are hidden in struct expansions."                          "setting,padding"                ""                                                               }
 }
 
 @enum RD_CmdKind:

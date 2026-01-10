@@ -1089,7 +1089,10 @@ struct E_Cache
   //- rjf: [types] member cache table
   U64 member_cache_slots_count;
   E_MemberCacheSlot *member_cache_slots;
-  
+
+  //- rjf: [types] member display options
+  B32 hide_padding;
+
   //- rjf: [types] enum val cache table
   U64 enum_val_cache_slots_count;
   E_EnumValCacheSlot *enum_val_cache_slots;

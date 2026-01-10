@@ -284,6 +284,7 @@ RD_CmdKind_OpenEventBuffer,
 RD_CmdKind_CloseEventBuffer,
 RD_CmdKind_ToggleDevMenu,
 RD_CmdKind_LogMarker,
+RD_CmdKind_ToggleHideStructPadding,
 RD_CmdKind_OpenWatch,
 RD_CmdKind_OpenLocals,
 RD_CmdKind_OpenRegisters,
@@ -598,7 +599,7 @@ Z(getting_started)\
 C_LINKAGE_BEGIN
 extern String8 rd_tab_fast_path_view_name_table[25];
 extern String8 rd_tab_fast_path_query_name_table[25];
-extern RD_VocabInfo rd_vocab_info_table[358];
+extern RD_VocabInfo rd_vocab_info_table[359];
 extern RD_NameSchemaInfo rd_name_schema_info_table[26];
 extern String8 rd_reg_slot_code_name_table[48];
 extern Rng1U64 rd_reg_slot_range_table[48];

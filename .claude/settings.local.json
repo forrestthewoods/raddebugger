@@ -19,7 +19,11 @@
       "Bash(/mnt/c/source_control/raddebugger_agents/issue_2/build.bat raddbg)",
       "Bash(powershell.exe -Command \"cd ''c:\\\\source_control\\\\raddebugger_agents\\\\issue_2''; .\\\\build.bat raddbg\")",
       "Bash(grep:*)",
-      "Bash(build.bat)"
+      "Bash(build.bat)",
+      "Bash(cmd.exe /c \"cd /d c:\\\\source_control\\\\raddebugger_agents\\\\issue_2 && build\")",
+      "Bash(cmd.exe /c \"cd /d c:\\\\source_control\\\\raddebugger_agents\\\\issue_2 && build.bat 2>&1\")",
+      "Bash(powershell.exe -Command \"cd ''c:\\\\source_control\\\\raddebugger_agents\\\\issue_2''; .\\\\build.bat meta raddbg\")",
+      "Bash(powershell.exe -Command \"cd ''c:\\\\source_control\\\\raddebugger_agents\\\\issue_2\\\\build''; .\\\\metagen.exe\")"
     ]
   }
 }
